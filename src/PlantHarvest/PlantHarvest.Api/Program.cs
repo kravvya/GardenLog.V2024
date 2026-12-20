@@ -36,7 +36,7 @@ try
     builder.Services.AddFluentValidationClientsideAdapters();
     builder.Services.AddValidatorsFromAssemblyContaining<CreateHarvestCycleCommandValidator>();
 
-    builder.Services.AddAutoMapper(typeof(Program));
+    builder.Services.AddAutoMapper(_ => { }, typeof(Program));
     builder.Services.AddMemoryCache();
     builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>

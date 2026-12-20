@@ -27,7 +27,7 @@ try
 
    
     builder.Services.AddMemoryCache();
-    builder.Services.AddAutoMapper(typeof(Program));
+    builder.Services.AddAutoMapper(_ => { }, typeof(Program));
 
 
     builder.Services.AddControllers()
