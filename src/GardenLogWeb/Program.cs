@@ -37,52 +37,20 @@ builder.Services.AddScoped<IGrowConditionsService, GrowConditionsService>();
 builder.Services.AddBlazoredToast();
 builder.Services.AddScoped<IGardenLogToastService, GardenLogToastService>();
 
-string serviceUrl = "";
-string imageServiceUrl = "";
-string harvestServiceUrl = "";
-string userServiceUrl = "";
-string growConditionsUrl = "";
+var services = builder.Configuration.GetRequiredSection("Services");
+var serviceUrl = services["PlantCatalog"] ?? throw new InvalidOperationException("Missing Services:PlantCatalog");
+var imageServiceUrl = services["ImageCatalog"] ?? throw new InvalidOperationException("Missing Services:ImageCatalog");
+var harvestServiceUrl = services["PlantHarvest"] ?? throw new InvalidOperationException("Missing Services:PlantHarvest");
+var userServiceUrl = services["UserManagement"] ?? throw new InvalidOperationException("Missing Services:UserManagement");
+var growConditionsUrl = services["GrowConditions"] ?? throw new InvalidOperationException("Missing Services:GrowConditions");
 
-if (builder.HostEnvironment.IsProduction())
+builder.Services.AddOidcAuthentication(options =>
 {
-    serviceUrl = "https://plantcatalogapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-    imageServiceUrl = "https://imagecatalogapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-    harvestServiceUrl = "https://plantharvestapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-    userServiceUrl = "https://usermanagementapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-    growConditionsUrl = "https://growconditionsapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-
-    builder.Services.AddOidcAuthentication(options =>
-    {
-        builder.Configuration.Bind("Auth0", options.ProviderOptions);
-        options.ProviderOptions.ResponseType = "code";
-        options.ProviderOptions.AdditionalProviderParameters.Add("audience", builder.Configuration["Auth0:Audience"]!);
-        options.ProviderOptions.DefaultScopes.Add("email");
-    }).AddAccountClaimsPrincipalFactory<ArrayClaimsPrincipalFactory<RemoteUserAccount>>(); //this is needed to parse roles from array to individual roles
-}
-else
-{
-    serviceUrl = "https://localhost:5051/";
-    imageServiceUrl = "http://localhost:5072/";
-    harvestServiceUrl = "http://localhost:5049/";
-    userServiceUrl = "http://localhost:5212/";
-
-    serviceUrl = "https://plantcatalogapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io/";
-    imageServiceUrl = "https://imagecatalogapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-    harvestServiceUrl = "https://plantharvestapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io/";
-    userServiceUrl = "https://usermanagementapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-    growConditionsUrl = "https://growconditionsapi-containerapp.politecoast-efa2ff8d.eastus.azurecontainerapps.io";
-
-    //builder.Services.AddAuthorizationCore();
-    //builder.Services.AddScoped<AuthenticationStateProvider, TestAuthStateProvider>();
-
-    builder.Services.AddOidcAuthentication(options =>
-    {
-        builder.Configuration.Bind("Auth0", options.ProviderOptions);
-        options.ProviderOptions.ResponseType = "code";
-        options.ProviderOptions.AdditionalProviderParameters.Add("audience", builder.Configuration["Auth0:Audience"]!);
-        options.ProviderOptions.DefaultScopes.Add("email");
-    }).AddAccountClaimsPrincipalFactory<ArrayClaimsPrincipalFactory<RemoteUserAccount>>(); //this is needed to parse roles from array to individual roles
-};
+    builder.Configuration.Bind("Auth0", options.ProviderOptions);
+    options.ProviderOptions.ResponseType = "code";
+    options.ProviderOptions.AdditionalProviderParameters.Add("audience", builder.Configuration["Auth0:Audience"]!);
+    options.ProviderOptions.DefaultScopes.Add("email");
+}).AddAccountClaimsPrincipalFactory<ArrayClaimsPrincipalFactory<RemoteUserAccount>>();
 
 var retryPolicy = HttpPolicyExtensions
     .HandleTransientHttpError()

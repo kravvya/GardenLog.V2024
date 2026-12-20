@@ -33,12 +33,26 @@ A comprehensive garden management application built with modern .NET technologie
 # Build the entire solution
 dotnet build GardenLogV2024.sln
 
-# Run the Blazor WebAssembly frontend
+# Run the Blazor WebAssembly frontend alone
 dotnet run --project src/GardenLogWeb/GardenLogWeb.csproj
 
 # Run tests
 dotnet test
 ```
+
+### Run the whole app locally
+
+From the repository root, start the Aspire AppHost (or select `GardenLog.AppHost` as the startup project in Visual Studio):
+
+```powershell
+dotnet run --project .\src\GardenLog.AppHost
+```
+
+Open [GardenLog](http://localhost:5170) once the services are running. Use the dashboard link printed in the terminal for status and console logs. Press Ctrl+C in that terminal to stop the stack.
+
+The host runs the existing HTTP profiles: Blazor (5170), Plant Catalog (5051), Image Catalog (5072), Plant Harvest (5049), User Management (5212), Grow Conditions (5269) and MCP (5100). Stop any separate copies first. Blazor uses [development URLs](src/GardenLogWeb/wwwroot/appsettings.Development.json) even when run alone; the AppHost supplies the backend URLs. Production keeps its Azure URLs.
+
+This starts local application processes, **not an isolated database**. Use your normal development credentials and verify the configured test resources before editing data. The existing Key Vault, MongoDB, Auth0, storage, email and weather integrations are not emulated.
 
 ## GitHub Copilot Configuration
 

@@ -1,0 +1,21 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>e1c451c4-9054-4754-8748-829e54e628dc</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GardenLogWeb\GardenLogWeb.csproj" />
+    <ProjectReference Include="..\GardenLog.Mcp\GardenLog.Mcp.Api\GardenLog.Mcp.Api.csproj" />
+    <ProjectReference Include="..\GrowConditions\GrowConditions.Api\GrowConditions.Api.csproj" />
+    <ProjectReference Include="..\ImageCatalog\ImageCatalog.Api\ImageCatalog.Api.csproj" />
+    <ProjectReference Include="..\PlantCatalog\PlantCatalog.Api\PlantCatalog.Api.csproj" />
+    <ProjectReference Include="..\PlantHarvest\PlantHarvest.Api\PlantHarvest.Api.csproj" />
+    <ProjectReference Include="..\UserManagement\UserManagement.Api\UserManagement.Api.csproj" />
+  </ItemGroup>
+
+</Project>
