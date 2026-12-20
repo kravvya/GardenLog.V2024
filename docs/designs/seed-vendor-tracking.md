@@ -1,6 +1,6 @@
 # Seed vendor tracking: implementation plan
 
-Status: proposed, documentation only. Component names and routes below are proposed unless identified as existing.
+The vendor directory supports add and edit. Only the name is required.
 
 ## Decision and scope
 
@@ -13,26 +13,24 @@ Use **Seed Source** on planting forms and **Seed Vendors** for directory managem
 ```text
 Garden Plan > Add / Edit Plant > Seeding Detail
 Germination Rate (%)       Seed Source
-[ 92              ]        [ Search or select...  v ] [+]
+[ 92              ]        [ Select a source      v ] [+]
 
-Plants > Seed Vendors                          [+ Add Vendor]
-[ Search by name... ] [x] Active only
-Name             Website          Paper catalog   Status   Actions
-High Mowing      -                No              Active   Edit | Archive
+Plants > Seed Vendors                     [+ Add Seed Vendor]
+Name             Website          Actions
+High Mowing      -                Edit
 
                  Add Seed Vendor / Edit Seed Vendor
                  Name *             [                    ]
                  Website            [                    ]
-                 Has paper catalog  [ ]
                  Notes              [                    ]
                                     [Cancel] [Save]
 ```
 
-1. Search locally by name, select an existing source, or leave blank. Typing filters only; it never creates a record or changes the selection. Provide an explicit Clear action.
-2. **+** opens the same editor as **Add Vendor**, optionally prefilling the current search text. Only name is required. Keep the planting draft, validation state and scroll position intact.
-3. Save creates the vendor immediately. Use the returned ID and canonical name to insert the option, select it and restore focus. Do not save the planting or resolve the task. Cancelling the planting later does **not** undo vendor creation. Explain this in the editor when launched from a planting.
+1. Select an existing source from the dropdown or leave it blank.
+2. **+** opens the same editor as **Add Seed Vendor**. Only name is required. Keep the planting draft, validation state and scroll position intact.
+3. Save creates the vendor immediately. Use the returned ID and trimmed name to insert the option, select it and restore focus. Do not save the planting or resolve the task. Cancelling the planting later does **not** undo vendor creation. Explain this in the editor when launched from a planting.
 4. Cancel or close the editor without saving: no directory write, no selection change. A failed save keeps the editor open with entered values and actionable errors.
-5. Management supports search, active-only by default, add, edit, confirmed archive and restore. No hard delete. Renames appear in existing plans on next load. Archived sources remain visible on existing plantings but unavailable for new selections.
+5. Renames appear in existing plans on next load. No delete operation.
 
 ## 1. Plant Catalog: directory and API
 
@@ -49,14 +47,12 @@ Extend [SeedVendorBase](../../src/PlantCatalog/PlantCatalog.Contract/Base/SeedVe
 | `Name` | Trim, require 1-120 characters, preserve display case. |
 | `NormalizedName` | Server-only, trimmed invariant uppercase name. Do not remove punctuation or merge similar names. |
 | `WebSiteUrl` | Optional; trim, maximum 2,048 characters, absolute HTTP(S) URL with a host if supplied. |
-| `HasPaperCatalog` | Boolean, defaults to false. |
 | `Notes` | Optional plain text, maximum 2,000 characters. |
-| `IsActive` | Default true on creation. Expose in responses; change through management only. |
 
-- `PlantCatalog.Contract`: add `Commands/SeedVendorCommands.cs`, `Validators/SeedVendorValidators.cs` and constants in `Routes.cs`. Create/update commands carry only the four editable fields. Reuse FluentValidation rules; keep ID in the route. Use a separate status command for archive/restore so stale forms cannot inadvertently reactivate a vendor.
-- `PlantCatalog.Domain/SeedVendorAggregate`: add `SeedVendor` and `ISeedVendorRepository`. Encapsulate creation, normalization on create/rename, detail updates and status transitions. Repository operations: list by owner and active filter, get by owner and ID, find by owner and normalized name, insert, update details, set status.
-- `PlantCatalog.Infrustructure/Data/Repositories`: add `SeedVendorRepository`, register BSON mapping in `DomainModelsConfigurator` and use the existing Mongo context/unit of work. Use a dedicated `SeedVendors` collection. Apply owner filters to reads **and writes**; do not upsert on update. Return name-sorted results.
-- Create a unique compound index `(UserProfileId, NormalizedName)` **including archived rows** before enabling writes. Provision idempotently during database initialization/deployment, not on each request. Check duplicates for friendly errors and map a duplicate-key race at commit to the same conflict. Exclude the current ID on rename. Different users can use identical names.
+- `PlantCatalog.Contract`: create/update commands carry only name, website and notes. Reuse FluentValidation rules; keep ID in the route.
+- `PlantCatalog.Domain/SeedVendorAggregate`: encapsulate creation, normalization on create/rename and detail updates. Scope list, ID and normalized name lookups to the owner.
+- `PlantCatalog.Infrustructure/Data/Repositories`: use `BaseRepository<SeedVendor>` and the existing unit of work. Filter reads by owner, including the lookup before updating an existing vendor. Return name-sorted results.
+- Follow the plant command handler pattern: look up the normalized name within the profile before saving. Exclude the current ID on rename. Different users can use identical names. No startup index is required; simultaneous writes can both pass this check.
 
 ### HTTP surface
 
@@ -64,14 +60,13 @@ Follow [PlantController](../../src/PlantCatalog/PlantCatalog.Api/Controllers/Pla
 
 | Method and route | Success |
 | --- | --- |
-| `GET /v1/api/SeedVendors?includeArchived=false` | `200` array of `SeedVendorViewModel`, empty array for a new user. |
-| `GET /v1/api/SeedVendors/{id}` | `200` full vendor, including an owned archived record. |
-| `POST /v1/api/SeedVendors` | `201` full saved vendor and `Location` pointing to GET by ID. |
-| `PUT /v1/api/SeedVendors/{id}` | `200` full updated vendor; preserve status. |
-| `PUT /v1/api/SeedVendors/{id}/status` | Body `{ "isActive": false }` or `true`; `200` full vendor. Repeating is safe. |
+| `GET /v1/api/SeedVendors` | `200` array of `SeedVendorViewModel`, empty array for a new user. |
+| `GET /v1/api/SeedVendors/{id}` | `200` full vendor. |
+| `POST /v1/api/SeedVendors` | `200` new vendor ID. |
+| `PUT /v1/api/SeedVendors/{id}` | `200` updated vendor ID. |
 
-- `400` field errors compatible with existing model-state validation; `401` unauthenticated; `403` missing valid profile context; `404` absent or foreign ID. `409` duplicate name: return a stable conflict code, own matching ID and active status. Offer **Use existing** in planting context for an active match, or direct the user to restore an archived match. Never silently merge or reactivate.
-- Resolve the same profile identity as Plant Harvest. The shared [claims helper](../../src/GardenLog.SharedInfrastructure/Extensions/ClaimsPrincipleExtensions.cs) has a default profile fallback. Require a real authenticated user ID or authorized service delegation **before** using it; never assign directory data to a fallback profile. Only accept `RequestUser` from an authorized service identity, not as a browser override.
+- `400` model-state field errors, including duplicate names; `401` unauthenticated; `404` absent or foreign ID.
+- Use the existing [GetUserProfileId](../../src/GardenLog.SharedInfrastructure/Extensions/ClaimsPrincipleExtensions.cs) with request headers, including its existing service delegation and fallback behavior.
 
 ## 2. Plant Harvest: preserve the relationship
 
@@ -79,55 +74,46 @@ The existing [contract](../../src/PlantHarvest/PlantHarvest.Contract/Base/PlantH
 
 ### Write path
 
-1. Extend `PlantHarvest.Infrastructure/ApiClients/PlantCatalogApiClient.cs` and `IPlantCatalogApiClient` with an owner-scoped vendor lookup using the shared route constant. Use the existing registered client and authenticated request context. For service authentication, propagate the verified profile per request, not via mutable shared headers. Do not reuse global plant cache keys for private vendors.
+1. Use the registered `IPlantCatalogApiClient` to retrieve a vendor, passing the plan owner's profile in `RequestUser` on that request only. Do not reuse global plant cache keys for private vendors.
 2. In `PlantHarvest.Api/CommandHandlers/HarvestCommandHandler.cs`, resolve the selection in `AddPlantHarvestCycle` and `UpdatePlantHarvestCycle` after verifying plan ownership and before aggregate changes, schedule generation or commit. Compare against the persisted planting on update.
-3. New or changed ID: require an active owned vendor. Ignore submitted name and set the canonical name before passing the command to the aggregate. Missing, foreign or archived selection returns a field error on `SeedVendorId`. On catalog outage fail the changed assignment with a retriable service error; do not persist partial changes.
-4. Unchanged ID: preserve the stored snapshot even when archived; do not require a lookup for unrelated task updates. Explicit Clear removes both values. Distinguish omitted fields from intentional clearing on update (e.g. add `ClearSeedVendor` to the update command and web edit model; reject a nonempty ID plus clear). A missing ID without clear preserves the current pair for older clients. Creation without a source stores nulls. Never accept a name alone as a new reference.
+3. New or changed ID: require an owned vendor. Ignore submitted name and set the canonical name before passing the command to the aggregate. Missing or foreign selections return a field error on `SeedVendorId`. On catalog outage fail the changed assignment with a retriable service error; do not persist partial changes.
+4. An unchanged, nonempty ID preserves the stored snapshot without a lookup. A missing, null or blank ID clears both the ID and name. Clients must include the current ID on full updates to retain the selection.
 5. Keep existing `IndoorSowScheduler`, `OutsideSowScheduler` and `WorkLogGenerator` behavior using the stored name. Renames do not rewrite generated text or historical logs. Vendor-only edits must not regenerate unrelated tasks.
 
 ### Read path and rename policy
 
 - `PlantHarvestCycleRepository` reads Mongo directly into view models via `.As<PlantHarvestCycleViewModel>()`. In [DomainModelsConfigurator](../../src/PlantHarvest/PlantHarvest.Infrastructure/Data/Repositories/DomainModelsConfigurator.cs), map the inherited `PlantHarvestCycleBase.SeedVendorId` and `.SeedVendorName` BSON members to `SeedCompanyId` and `SeedCompanyName`. An AutoMapper change alone will not fix these reads. Test detail, list and search round trips against actual Mongo documents.
-- ID is authoritative. The stored name is a **snapshot** for logs and fallback. For current plan display, resolve the ID against one owner-scoped directory list including archived entries per page load. Prefer the current directory name over a cached plant name. No per-row HTTP requests, bulk rewrites or cross-service rename events. Raw harvest responses retain snapshot semantics.
-- Missing fields in older plans mean no selection. If a legacy name or unresolved ID exists, show the snapshot with an unavailable indicator, preserve it on unrelated edits and allow explicit replacement or clear. Never manufacture directory entries from old text.
+- ID is authoritative. The stored name is a **snapshot** for logs and fallback. Resolve current names against one owner-scoped directory list per plan load. No per-row HTTP requests, bulk rewrites or cross-service rename events. Raw harvest responses retain snapshot semantics.
+- Missing fields in older plans mean no selection. Show unresolved sources with an unavailable indicator. A legacy name without an ID is cleared on save. Never manufacture directory entries from old text.
 
 ## 3. GardenLogWeb: component plan
 
-Paths below are relative to [GardenLogWeb](../../src/GardenLogWeb/). Reuse `Models/Plants/SeedVendorModel.cs` and register scoped `ISeedVendorService`/`SeedVendorService` in `Program.cs`. Follow `Services/PlantService.cs` for `IHttpClientFactory`, `GlobalConstants.PLANTCATALOG_API`, shared routes, API response wrappers and toast handling. Support list, get, create, update and status. Ensure write helpers deserialize the returned **vendor object**, not just a string ID, and expose conflict details. Start with page-local lists, no persistent or cross-user cache.
+Paths below are relative to [GardenLogWeb](../../src/GardenLogWeb/). Use the existing API helpers for list, create and update. Assign the returned ID to the draft on creation. Use page-local lists, no persistent or cross-user cache.
 
 | Component | Responsibility and interface |
 | --- | --- |
-| `Pages/Plants/Components/SeedVendorEditor.razor` (new) | Shared `EditForm` with independent `EditContext`, cloned draft, Bootstrap validation, `CustomValidation`, Save and Cancel. Inputs: optional `Vendor`, `InitialName`, planting-context flag. Outputs: `EventCallback<SeedVendorModel> OnSaved`, `EventCallback OnCancel`. POST or PUT via service. Disable repeat saves, show field errors, return the server record only on success. |
-| `Pages/Plants/Components/SeedVendorPicker.razor` (new) | Searchable single selection, clear and adjacent `type="button"` **+** with accessible name "Add seed vendor". Inputs: `Vendors`, `SelectedId`, `SnapshotName`, loading/error state. Outputs: `OnSelected(SeedVendorModel?)`, `OnAddRequested(string searchText)`, `OnRetry`. No persistence or modal ownership. |
-| `Pages/Plants/SeedVendorsPage.razor` (new) | Authorized `/plants/seed-vendors` page. Load all owned vendors once, filter locally, render directory and empty state. Host editor in `Shared/Controls/ModalView.razor`. Upsert returned item by ID, re-sort and reapply filters. Confirm archive, support restore. Add a discoverable link beside Plants in `Pages/Layout/Navigation.razor`. |
+| `Pages/Plants/Components/SeedVendorEditor.razor` (new) | Shared `EditForm` with independent `EditContext`, cloned draft, Bootstrap validation, `CustomValidation`, Save and Cancel. Inputs: optional `Vendor` and planting-context flag. Notify the host after a successful save or cancellation. |
+| `Pages/Plants/Components/SeedVendorPicker.razor` (new) | Show an alphabetical dropdown and adjacent **+** button in the same row as the seeding fields. |
+| `Pages/Plants/SeedVendorsPage.razor` (new) | Authorized `/plants/seed-vendors` page. Show all vendors alphabetically in a table with **Add Seed Vendor** at the upper right, matching Tasks. Host the editor in `Shared/Controls/ModalView.razor`. Link beside Plants in `Pages/Layout/Navigation.razor`. |
 | `Pages/Harvest/PlantHarvestFormPage.razor` | Replace the dormant `_seedVendors != null` block beside Germination Rate with picker. Cover all add/edit routes and respect existing Seeding Detail visibility. Host editor modal **outside** the plant `EditForm`. On save, insert and select without recreating the plant edit context. |
-| `Pages/Harvest/Components/PlantHarvestCycleMiniForm.razor` | Show picker for `SowIndoors` and `SowOutside` only. Preload current source on initialization, reset dirty/clear state on each task. Replace the current self-assignments with updates to the fetched `_plantHarvest` only when selection changed. Other task reasons must leave the source alone. |
+| `Pages/Harvest/Components/PlantHarvestCycleMiniForm.razor` | Show picker for `SowIndoors` and `SowOutside` only. Preload the current source for each task. Update the fetched `_plantHarvest` only when the selection changed. Other task reasons must leave the source alone. |
 | `Pages/Tasks/Components/PlantTaskList.razor` | Already hosts the mini form in a `ModalView`. On add request, switch the existing modal to the shared editor, hide rather than dispose the mini form, and hide task footer actions. Save/cancel restores the original title, actions and draft. Route header close to editor cancel while editing. Never stack modals or nest forms. |
 
 ### Interaction details
 
-- Use one selection handler per host for dropdown selection and successful creation. Set ID and name together, reset the clear flag, notify the parent `EditContext` for `SeedVendorId` and bind validation to that field. Clear sets both to null and marks explicit removal. Pass the flag through `PlantHarvestCycleModel`, `PlantHarvestCycleMiniModel` as needed and `HarvestCycleService.UpdatePlantHarvest`; reset after successful save/reload.
+- Use one selection handler per host for dropdown selection and successful creation. Set ID and name together, notify the parent `EditContext` for `SeedVendorId` and bind validation to that field. Selecting the blank option sets both to null.
 - Await mini-form initialization from `PlantTaskList` if made asynchronous. Preserve the existing refresh-on-submit behavior so unrelated fields are not overwritten. Ignore late fetches for a previously opened task. Keep unsaved dates, counts and validation messages when switching editor modes.
-- Show only active options plus the current archived selection marked "Archived". Search case-insensitively, sort by display name, allow keyboard navigation, Enter to select and Escape to dismiss without submitting the parent. Keep the label, search control and **+** accessible on small screens. Restore focus on return.
-- Distinguish loading, empty, no matches and failure. An empty directory still shows **+**. A load failure shows Retry and preserves the current ID; unrelated edits remain possible. A successful POST is not repeated if a later refresh or planting save fails. Surface service errors via the existing toast/error UI.
+- Keep the dropdown and **+** together on small screens. Restore focus on return.
+- An empty directory still shows **+**. A load failure shows Retry and preserves the current ID; unrelated edits remain possible. A successful POST is not repeated if a later refresh or planting save fails. Surface service errors via the existing toast/error UI.
 
 ## 4. Delivery and verification
 
 Implement in the order below. Deploy APIs before exposing the UI. No backfill is expected; confirm BSON field names against representative legacy documents before rollout. Keep the collection and optional fields on rollback; do not roll back to a writer that drops existing selections.
 
-- [ ] **Directory first** - Provision index, implement contract/domain/repository/API. In `tests/PlantCatalog.IntegrationTest`, verify name-only creation, returned ID and Location, validation, rename, active filtering, archive/restore, duplicate case/whitespace and concurrent creation. Verify two profiles can use identical names but cannot list, retrieve or change each other's vendors. Test missing profile and delegated access.
-- [ ] **Harvest integration** - In `tests/PlantHarvest.UnitTest`, cover selection, forged name, unchanged/omitted vs cleared, archived and unavailable sources, and generated sow/log text with and without a vendor. In `tests/PlantHarvest.IntegrationTest`, exercise create -> fresh detail/list/search -> unrelated update -> change -> clear. Include an old document with no fields and verify failed assignments do not change the plan.
-- [ ] **Management and shared editor** - Build GardenLogWeb. Verify add, edit, cancel, duplicate conflict, archive and restore. Confirm the same vendor is available across gardens for one user, not another. Rename and reopen an older planting: current name shown, historical work-log text unchanged.
+- [ ] **Directory first** - Verify name-only creation, returned ID, validation, rename and duplicate case/whitespace. Verify two profiles can use identical names but cannot list, retrieve or change each other's vendors.
+- [ ] **Harvest integration** - Verify selection, forged name, unchanged ID, clearing by null or omitted ID, unavailable sources, and generated sow/log text with and without a vendor. Exercise create -> fresh detail/list/search -> unrelated update -> change -> clear. Include an old document with no fields and verify failed assignments do not change the plan.
+- [ ] **Management and shared editor** - Build GardenLogWeb. Verify add, edit, cancel and duplicate conflict. Confirm the same vendor is available across gardens for one user, not another. Rename and reopen an older planting: current name shown, historical work-log text unchanged.
 - [ ] **Plan and task forms** - Test both add routes and edit, empty directory, existing selection, **+** save/cancel, validation errors, retries, keyboard and mobile layouts. Cancel the planting after creating a vendor: directory entry remains, planting does not save. Save a planting and reload in a fresh session to rule out cache-only success.
 - [ ] **Task regression** - Resolve indoor and outdoor sow tasks with a new, changed, unchanged and cleared source. Verify one editor at a time, no accidental task completion, draft retention and no selection leakage between tasks. Germination, transplant and harvest updates must preserve the source.
 
-Suggested verification commands from the repository root after implementation (use isolated integration-test services and data):
-
-```powershell
-dotnet build .\src\GardenLogWeb\GardenLogWeb.csproj
-dotnet test .\tests\PlantCatalog.IntegrationTest --filter "FullyQualifiedName~SeedVendor"
-dotnet test .\tests\PlantHarvest.UnitTest --filter "FullyQualifiedName~SeedVendor|FullyQualifiedName~WorkLogGeneratorsShould|FullyQualifiedName~TaskGeneratorsShould"
-dotnet test .\tests\PlantHarvest.IntegrationTest --filter "FullyQualifiedName~SeedVendor"
-```
-
-Name new test classes or cases with `SeedVendor` so these filters discover them. Confirm nonzero test counts. Finish with the browser scenarios above against the deployed API versions.
+Build with `dotnet build .\GardenLogV2024.sln -c Release` and check the browser scenarios above against the updated APIs.

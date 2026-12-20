@@ -21,6 +21,7 @@ builder.Services.AddSingleton<IKeyService, KeyService>();
 builder.Services.AddScoped<IAccessTokenService, AccessTokenService>();
 
 builder.Services.AddScoped<IPlantService, PlantService>();
+builder.Services.AddScoped<ISeedVendorService, SeedVendorService>();
 
 builder.Services.AddScoped<IHarvestCycleService, HarvestCycleService>();
 

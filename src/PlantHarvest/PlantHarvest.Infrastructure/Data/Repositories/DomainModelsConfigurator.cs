@@ -96,6 +96,8 @@ public  class DomainModelsConfigurator: IModelConfigurator
         BsonClassMap.RegisterClassMap<PlantHarvestCycleBase>(p =>
         {
             p.AutoMap();
+            p.MapMember(m => m.SeedVendorId).SetElementName("SeedCompanyId");
+            p.MapMember(m => m.SeedVendorName).SetElementName("SeedCompanyName");
             //ignore elements not in the document 
             p.SetIgnoreExtraElements(true);
             p.MapMember(m => m.PlantingMethod).SetSerializer(new EnumSerializer<PlantingMethodEnum>(BsonType.String));

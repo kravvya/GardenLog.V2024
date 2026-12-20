@@ -1,0 +1,65 @@
+@inject ISeedVendorService Vendors
+
+<div class="px-2" style="flex: 1 1 14rem; min-width: 0;">
+    <label for="@_id">Seed Source</label>
+    <div class="input-group flex-nowrap">
+        <select class="form-select" id="@_id" @ref="_select" value="@(SelectedId ?? "")" @onchange="Select">
+            @if (string.IsNullOrEmpty(SelectedId) && !string.IsNullOrEmpty(SnapshotName))
+            {
+                <option value="" disabled>@SnapshotName (Unavailable)</option>
+            }
+            else
+            {
+                <option value="">@(_loading ? "Loading..." : "Select a source")</option>
+            }
+            @if (!string.IsNullOrEmpty(SelectedId) && !_vendors.Any(v => v.SeedVendorId == SelectedId))
+            {
+                <option value="@SelectedId" disabled>@SeedVendorModel.DisplayName(_vendors, SelectedId, SnapshotName)</option>
+            }
+            @foreach (var vendor in _vendors.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                <option value="@vendor.SeedVendorId">@vendor.Name</option>
+            }
+        </select>
+        <button type="button" class="btn btn-outline-primary" aria-label="Add seed vendor"
+                @onclick="() => OnAddRequested.InvokeAsync(this)" disabled="@_loading">+</button>
+    </div>
+    @if (_failed)
+    {
+        <button type="button" class="btn btn-link" @onclick="Load">Retry loading vendors</button>
+    }
+</div>
+
+@code {
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public string? SnapshotName { get; set; }
+    [Parameter] public EventCallback<SeedVendorModel?> OnSelected { get; set; }
+    [Parameter] public EventCallback<SeedVendorPicker> OnAddRequested { get; set; }
+
+    private readonly string _id = $"vendor-{Guid.NewGuid()}";
+    private ElementReference _select;
+    private bool _loading, _failed;
+    private List<SeedVendorModel> _vendors = [];
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        var vendors = await Vendors.List();
+        _failed = vendors == null;
+        if (vendors != null) _vendors = vendors;
+        _loading = false;
+    }
+
+    private Task Select(ChangeEventArgs e) =>
+        OnSelected.InvokeAsync(_vendors.FirstOrDefault(v => v.SeedVendorId == e.Value?.ToString()));
+
+    public Task Choose(SeedVendorModel vendor)
+    {
+        _vendors.Add(vendor);
+        return OnSelected.InvokeAsync(vendor);
+    }
+
+    public ValueTask Focus() => _select.FocusAsync(preventScroll: true);
+}

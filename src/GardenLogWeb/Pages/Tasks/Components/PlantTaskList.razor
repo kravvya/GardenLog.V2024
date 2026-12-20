@@ -9,9 +9,16 @@
     </Body>
 </ModalView>
 
-<ModalView OnCloseModal="ClosePlantHarvestMiniFormModal" @ref="_plantHarvestMiniFormModal">
+<ModalView OnCloseModal="ClosePlantHarvestMiniFormModal" @ref="_plantHarvestMiniFormModal"
+           Title="@(_picker == null ? "Resolve task" : "Add Seed Vendor")">
     <Body>
-        <PlantHarvestCycleMiniForm OnClose=@ClosePlantHarvestCycleMiniForm @ref=_plantHarvestMiniForm />
+        <div hidden="@(_picker != null)">
+            <PlantHarvestCycleMiniForm OnClose=@ClosePlantHarvestCycleMiniForm @ref=_plantHarvestMiniForm OnAddVendor="picker => _picker = picker" />
+        </div>
+        @if (_picker != null)
+        {
+            <SeedVendorEditor Planting="true" OnSaved="VendorSaved" OnCancel="ClosePlantHarvestMiniFormModal" />
+        }
     </Body>
 </ModalView>
 <ModalView OnCloseModal="CloseWorkLogFormModal" @ref="_workLogFormModal">
@@ -194,6 +201,24 @@
     private PlantTaskForm? _plantTaskForm;
     private ModalView? _plantHarvestMiniFormModal;
     private PlantHarvestCycleMiniForm? _plantHarvestMiniForm;
+    private SeedVendorPicker? _picker;
+    private SeedVendorPicker? _restoreFocus;
+
+    private async Task VendorSaved(SeedVendorModel vendor)
+    {
+        await _picker!.Choose(vendor);
+        await ClosePlantHarvestMiniFormModal();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_restoreFocus != null)
+        {
+            var picker = _restoreFocus;
+            _restoreFocus = null;
+            await picker.Focus();
+        }
+    }
     private ModalView? _workLogFormModal;
     private WorkLogForm? _workLogForm;
     private TaskFilter? _filter;
@@ -299,7 +324,7 @@
                 await _workLogFormModal.OpenModal("Harden Off", GlobalConstants.MODAL_FORM_COLOR);
                 break;
             default:
-                _plantHarvestMiniForm.Initialize(task.HarvestCycleId, task.PlantHarvestCycleId, task.Type);
+                if (!await _plantHarvestMiniForm.Initialize(task.HarvestCycleId, task.PlantHarvestCycleId, task.Type)) return;
                 await _plantHarvestMiniFormModal.OpenModal("Resolve task", GlobalConstants.MODAL_FORM_COLOR);
                 break;
         }
@@ -341,6 +366,13 @@
 
     private async Task ClosePlantHarvestMiniFormModal()
     {
+        if (_picker != null)
+        {
+            _restoreFocus = _picker;
+            _picker = null;
+            StateHasChanged();
+            return;
+        }
         if (_plantHarvestMiniFormModal == null) return;
 
         await _plantHarvestMiniFormModal.CloseModal();

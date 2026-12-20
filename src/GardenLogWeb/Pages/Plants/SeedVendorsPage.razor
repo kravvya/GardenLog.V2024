@@ -1,0 +1,95 @@
+@page "/plants/seed-vendors"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject ISeedVendorService Vendors
+
+<ModalView @ref="_modal" OnCloseModal="Close">
+    <Body>
+        @if (_editing)
+        {
+            <SeedVendorEditor Vendor="_vendor" OnSaved="Saved" OnCancel="Close" />
+        }
+    </Body>
+</ModalView>
+<Page Title="Seed Vendors" Description="Manage your seed sources across gardens and seasons.">
+    <PageContent>
+        <div class="d-flex justify-content-end">
+            <button type="button" class="btn btn-secondary" @onclick="() => Edit(null)" disabled="@(_vendors == null)">
+                <span class="bi bi-plus-lg" aria-hidden="true"></span> Add Seed Vendor
+            </button>
+        </div>
+        @if (_loading)
+        {
+            <p>Loading vendors...</p>
+        }
+        else if (_vendors == null)
+        {
+            <button class="btn btn-outline-primary" @onclick="Load">Retry loading vendors</button>
+        }
+        else if (_vendors.Count == 0)
+        {
+            <p>No seed vendors yet.</p>
+        }
+        else
+        {
+            <div class="table-responsive-md">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Website</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var vendor in _vendors.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase))
+                        {
+                            <tr>
+                                <td>@vendor.Name</td>
+                                <td><a href="@vendor.WebSiteUrl" target="_blank" rel="noopener noreferrer">@vendor.WebSiteUrl</a></td>
+                                <td><button class="btn btn-link" @onclick="() => Edit(vendor)">Edit</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </PageContent>
+</Page>
+
+@code {
+    private ModalView _modal = default!;
+    private List<SeedVendorModel>? _vendors;
+    private SeedVendorModel? _vendor;
+    private bool _loading, _editing;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        _vendors = await Vendors.List();
+        _loading = false;
+    }
+
+    private Task Edit(SeedVendorModel? vendor)
+    {
+        _vendor = vendor;
+        _editing = true;
+        return _modal.OpenModal(vendor == null ? "Add Seed Vendor" : "Edit Seed Vendor", GlobalConstants.MODAL_FORM_COLOR);
+    }
+
+    private Task Close()
+    {
+        _editing = false;
+        StateHasChanged();
+        return _modal.CloseModal();
+    }
+
+    private Task Saved(SeedVendorModel vendor)
+    {
+        _vendors!.RemoveAll(v => v.SeedVendorId == vendor.SeedVendorId);
+        _vendors.Add(vendor);
+        return Close();
+    }
+
+}

@@ -1,6 +1,8 @@
 ﻿using GardenLog.SharedKernel.Interfaces;
 using MongoDB.Driver;
 using PlantHarvest.Api.Extensions;
+using PlantHarvest.Contract.Base;
+using PlantHarvest.Infrastructure.ApiClients;
 using System.Collections.ObjectModel;
 
 namespace PlantHarvest.Api.CommandHandlers;
@@ -36,8 +38,9 @@ public class HarvestCommandHandler : IHarvestCommandHandler
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IScheduleBuilder _scheduleBuilder;
     private readonly IMediator _mediator;
+    private readonly IPlantCatalogApiClient _catalog;
 
-    public HarvestCommandHandler(IUnitOfWork unitOfWork, IPlantTaskCommandHandler taskCommandHandler, IHarvestCycleRepository harvestCycleRepository, IPlantHarvestCycleRepository plantHarvestCycleRepository, IGardenBedPlantHarvestCycleRepository gardenBedPlantHarvestCycleRepository, ILogger<HarvestCommandHandler> logger, IHttpContextAccessor httpContextAccessor, IScheduleBuilder scheduleBuilder, IMediator mediator)
+    public HarvestCommandHandler(IUnitOfWork unitOfWork, IPlantTaskCommandHandler taskCommandHandler, IHarvestCycleRepository harvestCycleRepository, IPlantHarvestCycleRepository plantHarvestCycleRepository, IGardenBedPlantHarvestCycleRepository gardenBedPlantHarvestCycleRepository, ILogger<HarvestCommandHandler> logger, IHttpContextAccessor httpContextAccessor, IScheduleBuilder scheduleBuilder, IMediator mediator, IPlantCatalogApiClient catalog)
     {
         _unitOfWork = unitOfWork;
         _taskCommandHandler = taskCommandHandler;
@@ -48,6 +51,7 @@ public class HarvestCommandHandler : IHarvestCommandHandler
         _httpContextAccessor = httpContextAccessor;
         _scheduleBuilder = scheduleBuilder;
         _mediator = mediator;
+        _catalog = catalog;
     }
 
     #region Harvest Cycle
@@ -144,6 +148,29 @@ public class HarvestCommandHandler : IHarvestCommandHandler
 
     #region Harvest Cycle Plant
 
+    private async Task ResolveSeedVendor(PlantHarvestCycleBase command, string owner, PlantHarvestCycle? current = null)
+    {
+        var id = command.SeedVendorId?.Trim();
+        if (string.IsNullOrEmpty(id))
+        {
+            command.SeedVendorId = command.SeedVendorName = null;
+            return;
+        }
+
+        if (current != null && id == current.SeedCompanyId)
+        {
+            command.SeedVendorId = current.SeedCompanyId;
+            command.SeedVendorName = current.SeedCompanyName;
+            return;
+        }
+
+        var vendor = await _catalog.GetSeedVendor(id, owner, _httpContextAccessor.HttpContext!.RequestAborted);
+        if (vendor == null)
+            throw new ArgumentException("Select a seed source from your directory.", nameof(command.SeedVendorId));
+        command.SeedVendorId = vendor.SeedVendorId;
+        command.SeedVendorName = vendor.Name;
+    }
+
     public async Task<String> AddPlantHarvestCycle(CreatePlantHarvestCycleCommand command)
     {
         _logger.LogInformation("Received request to create plant harvest cycle {@plantHarvestCycle}", command);
@@ -158,6 +185,7 @@ public class HarvestCommandHandler : IHarvestCommandHandler
                 throw new ArgumentException("This plant is already a part of this plan", nameof(command.PlantVarietyId));
             }
 
+            await ResolveSeedVendor(command, userProfileId);
             _unitOfWork.Initialize(this.GetType().Name);
 
             var plantHarvestId = harvest.AddPlantHarvestCycle(command);
@@ -203,7 +231,9 @@ public class HarvestCommandHandler : IHarvestCommandHandler
             throw new ArgumentException("This plant is already a part of this plan", nameof(command.PlantVarietyId));
         }
 
-        var plantingMethodChanged = harvest.Plants.First(p => p.Id == command.PlantHarvestCycleId).PlantingMethod != command.PlantingMethod && command.PlantingMethod != PlantingMethodEnum.Unspecified;
+        var plant = harvest.Plants.First(p => p.Id == command.PlantHarvestCycleId);
+        await ResolveSeedVendor(command, userProfileId, plant);
+        var plantingMethodChanged = plant.PlantingMethod != command.PlantingMethod && command.PlantingMethod != PlantingMethodEnum.Unspecified;
 
         _unitOfWork.Initialize(this.GetType().Name);
 
@@ -223,7 +253,6 @@ public class HarvestCommandHandler : IHarvestCommandHandler
 
         _plantHarvestCycleRepository.UpdatePlantHarvestCycle(command.PlantHarvestCycleId, harvest);
 
-        var plant = harvest.Plants.First(p => p.Id == command.PlantHarvestCycleId);
         foreach (var bed in plant.GardenBedLayout.Where(b => b.IsModified))
         {
             _gardenBedPlantHarvestCycleRepository.UpdateGardenBedPlantHarvestCycle(bed.Id, plant.Id, harvest);

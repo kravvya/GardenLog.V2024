@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using PlantCatalog.Contract.Validators;
 using PlantCatalog.Domain.PlantAggregate;
+using PlantCatalog.Domain.SeedVendorAggregate;
 using PlantCatalog.Infrustructure.Data;
 using PlantCatalog.Infrustructure.Data.Repositories;
 using Serilog;
@@ -70,6 +71,9 @@ try
 
     builder.Services.AddScoped<IPlantRepository, PlantRepository>();
     builder.Services.AddScoped<IPlantVarietyRepository, PlantVarietyRepository>();
+    builder.Services.AddScoped<ISeedVendorRepository, SeedVendorRepository>();
+    builder.Services.AddScoped<ISeedVendorCommandHandler, SeedVendorCommandHandler>();
+    builder.Services.AddScoped<ISeedVendorQueryHandler, SeedVendorQueryHandler>();
 
     builder.Services.AddScoped<IPlantCommandHandler, PlantCommandHandler>();
     builder.Services.AddScoped<IPlantQueryHandler, PlantQueryHandler>();

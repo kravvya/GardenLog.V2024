@@ -30,19 +30,11 @@
                                         <div class="invalid-feedback"><ValidationMessage For="@(() => _plantHarvestMini.SeedingDate)" /></div>
                                     </div>
 
-                                    @if (_seedVendors != null)
+                                    @if (!_hideSeedDetails)
                                     {
-                                        <div class="px-2">
-
-                                            <label for="SeedVendor" class="form-label">Seed Vendor</label>
-                                            <InputSelect class="form-select" @bind-Value="_plantHarvestMini.SeedVendorId" id="SeedVendor">
-                                                @foreach (var item in _seedVendors)
-                                                {
-                                                    <option Value="@item.SeedVendorId">@item.Name</option>
-                                                }
-                                            </InputSelect>
-                                            <div class="invalid-feedback"><ValidationMessage For="@(() => _plantHarvestMini.SeedVendorName)" /></div>
-                                        </div>
+                                        <SeedVendorPicker @key="_editContext" SelectedId="@_plantHarvestMini.SeedVendorId"
+                                                          SnapshotName="@_plantHarvestMini.SeedVendorName" OnSelected="SelectVendor" OnAddRequested="OnAddVendor" />
+                                        <ValidationMessage For="@(() => _plantHarvestMini.SeedVendorId)" />
                                     }
                                 </div>
                             </Body>
@@ -167,7 +159,16 @@
 
     private EditContext? _editContext;
     private CustomValidation? customValidation;
-    private List<SeedVendorModel>? _seedVendors = null;
+    [Parameter] public EventCallback<SeedVendorPicker> OnAddVendor { get; set; }
+    private bool _vendorChanged;
+
+    private void SelectVendor(SeedVendorModel? vendor)
+    {
+        _vendorChanged = true;
+        _plantHarvestMini!.SeedVendorId = vendor?.SeedVendorId;
+        _plantHarvestMini.SeedVendorName = vendor?.Name;
+        _editContext!.NotifyFieldChanged(_editContext.Field(nameof(_plantHarvestMini.SeedVendorId)));
+    }
 
     private bool _hideSeedDetails = true;
     private bool _hideGerminateDetails = true;
@@ -175,11 +176,26 @@
     private bool _hideHarvestDetails = true;
 
 
-    public void Initialize(string harvestCyceleId, string plantHarvestId, WorkLogReasonEnum reason)
+    public async Task<bool> Initialize(string harvestCyceleId, string plantHarvestId, WorkLogReasonEnum reason)
     {
-        _plantHarvestMini = new(harvestCyceleId, plantHarvestId);
+        _isInitialized = false;
+        _vendorChanged = false;
+        var draft = new PlantHarvestCycleMiniModel(harvestCyceleId, plantHarvestId);
+        _plantHarvestMini = draft;
 
         _hideSeedDetails = reason != WorkLogReasonEnum.SowOutside && reason != WorkLogReasonEnum.SowIndoors;
+        if (!_hideSeedDetails)
+        {
+            var current = await _harvestService.GetPlantHarvest(harvestCyceleId, plantHarvestId, true);
+            if (!ReferenceEquals(draft, _plantHarvestMini)) return false;
+            if (current == null)
+            {
+                _toastService.ShowToast(ToastLevel.Error, "Unable to load the planting. Please try again.");
+                return false;
+            }
+            draft.SeedVendorId = current.SeedVendorId;
+            draft.SeedVendorName = current.SeedVendorName;
+        }
         _hideGerminateDetails = reason != WorkLogReasonEnum.Information;
         _hideTransplantDetails = reason != WorkLogReasonEnum.TransplantOutside && reason != WorkLogReasonEnum.Plant;
         _hideHarvestDetails = reason != WorkLogReasonEnum.Harvest;
@@ -188,6 +204,7 @@
         _editContext.SetFieldCssClassProvider(new BootstrapValidationFieldClassProvider());
         _isInitialized = true;
         StateHasChanged();
+        return true;
     }
 
     protected async Task HandleValidSubmitAsync()
@@ -207,10 +224,10 @@
         {
             _plantHarvest!.SeedingDate = _plantHarvestMini.SeedingDate;
             _plantHarvest.NumberOfSeeds = _plantHarvestMini.NumberOfSeeds;
-            if(_seedVendors != null)
+            if (_vendorChanged)
             {
-                _plantHarvestMini.SeedVendorId = _plantHarvestMini.SeedVendorId;
-                _plantHarvestMini.SeedVendorName = _plantHarvestMini.SeedVendorName;
+                _plantHarvest.SeedVendorId = _plantHarvestMini.SeedVendorId;
+                _plantHarvest.SeedVendorName = _plantHarvestMini.SeedVendorName;
             }
         }
         else if (!_hideGerminateDetails)

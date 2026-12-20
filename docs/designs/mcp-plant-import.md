@@ -27,11 +27,13 @@ There is no workbook reader, dedicated variety lookup tool or write tool. The [M
 
 Start with a sheet called **Plantings**, one header row, no merged cells. The target plan is selected once in chat, not read from cells. A short sheet is sufficient for existing records:
 
-| RowKey | PlantName | VarietyName | PlantingMethod | HarvestSeason | DesiredNumberOfPlants | Notes |
-| --- | --- | --- | --- | --- | ---: | --- |
-| P001 | Tomato | Roma | Indoors | Summer | 6 | For sauce |
-| P002 | Tomato | Sungold | Transplant | Early Summer | 2 | |
-| P003 | Radish | | Direct sow | Spring | 12 | |
+| RowKey | PlantName | VarietyName | PlantingMethod | HarvestSeason | DesiredNumberOfPlants | SeedVendorName | Notes |
+| --- | --- | --- | --- | --- | ---: | --- | --- |
+| P001 | Tomato | Roma | Indoors | Summer | 6 | High Mowing | For sauce |
+| P002 | Tomato | Sungold | Transplant | Early Summer | 2 | | |
+| P003 | Radish | | Direct sow | Spring | 12 | Saved seed | |
+
+`SeedVendorName` is optional. Enter one name from **Seed Vendors** or leave it blank for no seed source. No vendor ID is needed in Excel. The source belongs to this planting, not to the shared plant or variety.
 
 Names are illustrative, not claims about the live catalog. Require `PlantName`, `PlantingMethod` and one desired `HarvestSeason`. **No grow instruction name is needed.** Use a unique, stable text `RowKey` for resume; if absent, chat assigns keys and keeps the mapping with the report. Retain the original Excel row number for corrections. Blank variety means **no variety**, never "pick one". Quantity is optional; require a positive whole number if supplied. Blank notes become an empty string (maximum 1,000 characters).
 
@@ -58,6 +60,14 @@ Use a workbook-capable chat client or a local read-only spreadsheet reader; if a
 
 Both tools use one application service for resolution and validation. Return structured results: `rowKey`, `harvestCycleId`, status, per-step action and ID (plant, variety, instruction, planting), field errors, warnings, calendar observation and next action. Keep source row numbers in chat. Example: **P002 - variety created; planting not saved; correct Notes and retry using returned variety ID.** Do not count this as an added planting.
 
+### Sending the seed vendor
+
+Use the same two proposed tools. No separate vendor tool or vendor creation is needed.
+
+1. **Preview:** Pass the optional `seedVendorName` from Excel. If blank or omitted, skip the lookup and send both vendor fields as `null` when planting. Otherwise, read the signed-in user's [seed vendor directory](../../src/PlantCatalog/PlantCatalog.Api/Controllers/SeedVendorController.cs) with `GET /v1/api/SeedVendors`. Match the trimmed name exactly, ignoring case. Show the canonical name in the approval table and include `seedVendorId` and `seedVendorName` in the row result.
+2. **No unique match:** Return `needs_review` before any writes. Ask the user to correct the name, add the vendor in **Seed Vendors** and preview again, or explicitly leave the source blank. Never silently drop a supplied vendor or treat a failed lookup as an empty directory.
+3. **Apply:** Pass the approved `seedVendorId` and `seedVendorName` to `add_plan_plant`. Before the first POST, recheck the ID and name against the user's directory. If the vendor disappeared or changed, return `needs_review`. Include `SeedVendorId` and `SeedVendorName` only in the [planting command](../../src/PlantHarvest/PlantHarvest.Contract/Base/PlantHarvestCycleBase.cs). Plant Harvest validates the ID and stores the directory name through the same path as the UI.
+
 ### Selecting the best grow instruction
 
 Both tools use the same deterministic MCP resolver, not chat's interpretation of instruction names. Trim whitespace and ignore case. Accept these workbook labels:
@@ -74,7 +84,7 @@ Both tools use the same deterministic MCP resolver, not chat's interpretation of
 
 - For plants and varieties, trim names. Prefer a confirmed ID with matching name and parent. Otherwise require a unique exact name. Show case-only differences, aliases and ambiguous matches for review. Never use the first search hit. Resolve varieties within the plant only. Instead of the UI's initial first instruction, use the method and season selection above.
 - Validate the entire row, permissions and all known dependencies before the first POST. Use the [catalog validators](../../src/PlantCatalog/PlantCatalog.Contract/Validators/PlantValidators.cs) and [harvest validators](../../src/PlantHarvest/PlantHarvest.Contract/Validators/HarvestValidators.cs); validate parent IDs again once issued. Reject a missing named variety rather than silently planting without it.
-- Check duplicates within the sheet and against the selected cycle using **plant ID + optional variety ID + growth instruction ID**. Treat empty and null variety as absent when comparing. Quantity, notes and vendor do not distinguish plantings. Skip identical repeats; flag conflicting quantities or notes for review. Never sum, update or create a second copy automatically.
+- Check duplicates within the sheet and against the selected cycle using **plant ID + optional variety ID + growth instruction ID**. Treat empty and null variety as absent when comparing. Quantity, notes and vendor do not distinguish plantings. Skip identical repeats; flag conflicting quantities, notes or vendor IDs for review. Never sum, update or create a second copy automatically.
 - Create missing plant first, then missing instruction and optional variety, then planting. Use each API's returned ID and re-read canonical values. Stop at the first failed step. An approved row must have a resolved instruction even though the harvest contract does not require one.
 
 ## Preserve the UI save and event paths
@@ -102,7 +112,7 @@ Use [PlantService](../../src/GardenLogWeb/Services/PlantService.cs) and [Harvest
 | --- | --- |
 | Chat / GardenLog skill | Document workbook mapping, approval, sequential calls, checkpointing and resume. Keep Excel parsing outside MCP. |
 | MCP Application and API | Add the two structured tools and shared resolver. Register dependencies; explicitly require authenticated writes and enable them only after parity tests. Keep existing reads available. |
-| MCP Infrastructure | Extend [PlantCatalogApiClient](../../src/GardenLog.Mcp/GardenLog.Mcp.Infrastructure/ApiClients/PlantCatalogApiClient.cs) with plant-scoped variety reads, fresh lookups and three creates; extend [PlantHarvestApiClient](../../src/GardenLog.Mcp/GardenLog.Mcp.Infrastructure/ApiClients/PlantHarvestApiClient.cs) with planting create and reliable read-back. Invalidate cached plant details after catalog writes. Preserve HTTP status, validation problems and returned IDs. Current null/empty read fallbacks must not be interpreted as absence. |
+| MCP Infrastructure | Extend [PlantCatalogApiClient](../../src/GardenLog.Mcp/GardenLog.Mcp.Infrastructure/ApiClients/PlantCatalogApiClient.cs) with user-scoped seed vendor reads, plant-scoped variety reads, fresh lookups and three creates; extend [PlantHarvestApiClient](../../src/GardenLog.Mcp/GardenLog.Mcp.Infrastructure/ApiClients/PlantHarvestApiClient.cs) with planting create and reliable read-back. Never share vendor lists across users. Invalidate cached plant details after catalog writes. Preserve HTTP status, validation problems and returned IDs. Current null/empty read fallbacks must not be interpreted as absence. |
 | Domain APIs | Retain existing create commands, ownership checks and policies. Verify catalog dispatch and scheduling outcomes. No new bulk route or database schema required for supervised sequential operation. |
 
 Users without catalog permissions can plant existing records. Block rows needing unauthorized creates before writing; never elevate privileges. A denied or failed lookup is not a missing record. Log correlation IDs, step, status and resulting IDs, not tokens or workbook contents.
@@ -122,3 +132,4 @@ There is no cross-service transaction. Keep successful catalog records if planti
 4. Exercise a user without catalog rights, an inaccessible plan, failed lookup, stale preview and mismatched parent IDs. Assert no unauthorized or unintended writes.
 5. Interrupt after catalog creation and after a lost planting response. Resume from the report and verify one planting, no repeated catalog creation or task generation, and accurate per-row totals.
 6. Test all three methods, distinct Early Summer/Summer and Fall/Late Fall flags, exact versus multi-season ranking, a sole compatible multi-season match, ties, no match and a changed selection after approval. Verify no instruction name input is needed and unresolved rows make no writes.
+7. Verify a blank vendor and a case-insensitive match round-trip with the expected planting ID, vendor ID and name. Missing, ambiguous, foreign or renamed vendors and duplicate rows with different sources must trigger review without writes.

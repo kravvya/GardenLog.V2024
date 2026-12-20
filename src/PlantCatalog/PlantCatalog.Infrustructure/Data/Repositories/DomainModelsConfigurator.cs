@@ -6,6 +6,7 @@ using MongoDB.Bson.Serialization.Serializers;
 using PlantCatalog.Contract.Base;
 using PlantCatalog.Contract.ViewModels;
 using PlantCatalog.Domain.PlantAggregate;
+using PlantCatalog.Domain.SeedVendorAggregate;
 using System.Reflection;
 
 namespace PlantCatalog.Infrustructure.Data.Repositories;
@@ -18,6 +19,13 @@ public class DomainModelsConfigurator : IModelConfigurator
         {
             return;
         }
+
+        BsonClassMap.RegisterClassMap<SeedVendor>(v =>
+        {
+            v.AutoMap();
+            v.MapIdMember(x => x.Id);
+            v.SetIgnoreExtraElements(true);
+        });
 
         BsonClassMap.RegisterClassMap<Plant>(p =>
         {

@@ -1,0 +1,52 @@
+@inject ISeedVendorService Vendors
+
+<EditForm EditContext="_context" OnValidSubmit="Save">
+    <CustomValidation @ref="_validation" />
+    <ValidationSummary />
+    @if (Planting)
+    {
+        <p>Saving adds this vendor to your directory even if you cancel the planting or task.</p>
+    }
+    <fieldset disabled="@_busy">
+        <label class="form-label" for="vendor-name">Name *</label>
+        <InputText class="form-control mb-2" id="vendor-name" @bind-Value="_draft.Name" required maxlength="120" />
+        <label class="form-label" for="vendor-url">Website</label>
+        <InputText class="form-control mb-2" id="vendor-url" @bind-Value="_draft.WebSiteUrl" type="url" maxlength="2048" />
+        <label class="form-label d-block mt-2" for="vendor-notes">Notes</label>
+        <InputTextArea class="form-control mb-3" id="vendor-notes" @bind-Value="_draft.Notes" maxlength="2000" />
+        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="button" class="btn btn-secondary" @onclick="OnCancel">Cancel</button>
+    </fieldset>
+</EditForm>
+
+@code {
+    [Parameter] public SeedVendorModel? Vendor { get; set; }
+    [Parameter] public bool Planting { get; set; }
+    [Parameter] public EventCallback<SeedVendorModel> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private SeedVendorModel _draft = new();
+    private EditContext _context = default!;
+    private CustomValidation? _validation;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        _draft = Vendor == null ? new() : Vendor with { };
+        _context = new(_draft);
+        _context.SetFieldCssClassProvider(new BootstrapValidationFieldClassProvider());
+    }
+
+    private async Task Save()
+    {
+        if (_busy) return;
+        _busy = true;
+        _validation?.ClearErrors();
+        var result = await Vendors.Save(_draft);
+        if (result.IsSuccess)
+            await OnSaved.InvokeAsync(_draft);
+        else if (result.ValidationProblems != null)
+            _validation?.DisplayErrors(result.ValidationProblems);
+        _busy = false;
+    }
+}

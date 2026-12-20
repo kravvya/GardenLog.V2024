@@ -2,6 +2,9 @@
 
 public static class Routes
 {
+    public const string SeedVendors = "/v1/api/SeedVendors";
+    public const string GetSeedVendorById = SeedVendors + "/{id}";
+
     public const string PlantCatalogBase = "/v1/api/Plants";
     public const string CreatePlant = PlantCatalogBase;
     public const string GetAllPlants = PlantCatalogBase;

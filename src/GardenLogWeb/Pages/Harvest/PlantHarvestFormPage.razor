@@ -8,6 +8,15 @@
 @inject IVerifyService _verifyService;
 @inject IPlantService _plantService;
 
+<ModalView @ref="_vendorModal" OnCloseModal="CloseVendor">
+    <Body>
+        @if (_picker != null)
+        {
+            <SeedVendorEditor Planting="true" OnSaved="VendorSaved" OnCancel="CloseVendor" />
+        }
+    </Body>
+</ModalView>
+
 <Page Title="@_title" Description="@_description" BreadcrumbLinks="@_breadcrumbLinks">
     <PageContent>
         <article id="plantHarvestForm">
@@ -112,20 +121,9 @@
                                                 <div class="invalid-feedback"><ValidationMessage For="@(() => _plantHarvest.GerminationRate)" /></div>
                                             </div>
 
-                                            @if (_seedVendors != null)
-                                            {
-                                                <div class="px-2">
-
-                                                    <label for="SeedVendor" class="form-label">Seed Vendor</label>
-                                                    <InputSelect class="form-select" @bind-Value="_plantHarvest.SeedVendorId" id="SeedVendor">
-                                                        @foreach (var item in _seedVendors)
-                                                        {
-                                                            <option Value="@item.SeedVendorId">@item.Name</option>
-                                                        }
-                                                    </InputSelect>
-                                                    <div class="invalid-feedback"><ValidationMessage For="@(() => _plantHarvest.SeedVendorName)" /></div>
-                                                </div>
-                                            }
+                                            <SeedVendorPicker SelectedId="@_plantHarvest.SeedVendorId" SnapshotName="@_plantHarvest.SeedVendorName"
+                                                              OnSelected="SelectVendor" OnAddRequested="AddVendor" />
+                                            <ValidationMessage For="@(() => _plantHarvest.SeedVendorId)" />
                                         </div>
                                     </Body>
                                 </FormCard>
@@ -263,7 +261,36 @@
 
     private List<PlantModel>? _plants;
     private List<PlantVarietyModel>? _varieties = null;
-    private List<SeedVendorModel>? _seedVendors = null;
+    private ModalView _vendorModal = default!;
+    private SeedVendorPicker? _picker;
+
+    private void SelectVendor(SeedVendorModel? vendor)
+    {
+        _plantHarvest!.SeedVendorId = vendor?.SeedVendorId;
+        _plantHarvest.SeedVendorName = vendor?.Name;
+        editContext!.NotifyFieldChanged(editContext.Field(nameof(_plantHarvest.SeedVendorId)));
+    }
+
+    private Task AddVendor(SeedVendorPicker picker)
+    {
+        _picker = picker;
+        return _vendorModal.OpenModal("Add Seed Vendor", GlobalConstants.MODAL_FORM_COLOR);
+    }
+
+    private async Task VendorSaved(SeedVendorModel vendor)
+    {
+        await _picker!.Choose(vendor);
+        await CloseVendor();
+    }
+
+    private async Task CloseVendor()
+    {
+        var picker = _picker;
+        _picker = null;
+        StateHasChanged();
+        await _vendorModal.CloseModal();
+        if (picker != null) await picker.Focus();
+    }
 
 
     protected override async Task OnInitializedAsync()

@@ -1,5 +1,6 @@
 ﻿@using System.Text;
 @inject IPlantService _plantService;
+@inject ISeedVendorService Vendors
 @inject IHarvestCycleService _harvestService;
 @inject IGardenService _gardenService;
 @inject ICacheService _cacheService;
@@ -109,6 +110,10 @@
                                         <a class="text-dark" role="button" @onclick="@(() => ViewPlant(plant))">
                                             <span class="fw-semibold">@GetPlantName(plant)</span>
                                         </a>
+                                        @if (!string.IsNullOrEmpty(plant.SeedVendorId) || !string.IsNullOrEmpty(plant.SeedVendorName))
+                                        {
+                                            <small class="d-block">Seed Source: @SeedVendorModel.DisplayName(_vendors, plant.SeedVendorId, plant.SeedVendorName)</small>
+                                        }
                                     </td>
                                     <td class="col-xl-1">@GetDateValue(plant.SeedingDate)</td>
                                     <td class="col-xl-1">@GetDateValue(plant.TransplantDate)</td>
@@ -221,10 +226,13 @@
         return plant == null ? "black" : plant.Color;
     }
 
+    private List<SeedVendorModel> _vendors = [];
+
     public async void Initialize(HarvestCycleModel harvest)
     {
 
         _harvestPlants = (await _harvestService.GetPlantHarvests(harvest.HarvestCycleId, false));
+        _vendors = _harvestPlants.Any(p => !string.IsNullOrEmpty(p.SeedVendorId)) ? await Vendors.List() ?? [] : [];
         _plants = await _plantService.GetPlantNames(false);
 
         if (!string.IsNullOrWhiteSpace(harvest.GardenId))

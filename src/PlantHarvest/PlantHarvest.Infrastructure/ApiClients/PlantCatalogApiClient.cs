@@ -1,10 +1,12 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
 using System.Collections.ObjectModel;
+using System.Net.Http.Json;
 
 namespace PlantHarvest.Infrastructure.ApiClients;
 
 public interface IPlantCatalogApiClient
 {
+    Task<SeedVendorViewModel?> GetSeedVendor(string id, string owner, CancellationToken ct);
     Task<PlantViewModel?> GetPlant(string plantId);
     Task<PlantGrowInstructionViewModel?> GetPlantGrowInstruction(string plantId, string growInstructionId);
     Task<PlantVarietyViewModel?> GetPlantVariety(string plantId, string plantVarietyId);
@@ -35,6 +37,20 @@ public class PlantCatalogApiClient : IPlantCatalogApiClient
         _logger.LogInformation($"Plant URL @ {plantUrl}");
 
         _httpClient.BaseAddress = new Uri(plantUrl);
+    }
+
+    public async Task<SeedVendorViewModel?> GetSeedVendor(string id, string owner, CancellationToken ct)
+    {
+        var route = Routes.GetSeedVendorById.Replace("{id}", Uri.EscapeDataString(id));
+        using var request = new HttpRequestMessage(HttpMethod.Get, route);
+        request.Headers.Add("RequestUser", owner);
+        using var response = await _httpClient.SendAsync(request, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        var vendor = await response.Content.ReadFromJsonAsync<SeedVendorViewModel>(ct);
+        if (vendor?.SeedVendorId != id || string.IsNullOrWhiteSpace(vendor.Name))
+            throw new InvalidDataException("Invalid seed vendor response.");
+        return vendor;
     }
 
     public async Task<PlantGrowInstructionViewModel?> GetPlantGrowInstruction(string plantId, string growInstructionId)
