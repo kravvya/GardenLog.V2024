@@ -73,7 +73,7 @@ public partial class GardenTests : IClassFixture<UserManagementServiceFixture>
     {
         var garden = await GetGardenToWorkWith(TEST_GARDEN_NAME);
 
-        garden.Notes = $"{garden.Notes} last updated: {DateTime.Now}";
+        garden.Notes = $"Last updated: {DateTime.UtcNow:O}";
 
         var response = await _gardenClient.UpdateGarden(garden);
 
