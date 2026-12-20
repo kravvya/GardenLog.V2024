@@ -4,7 +4,7 @@ A comprehensive garden management application built with modern .NET technologie
 
 ## Architecture
 
-- **Platform**: .NET 9.0
+- **Platform**: .NET 11.0
 - **Frontend**: Blazor WebAssembly
 - **Architecture**: Clean Architecture with Domain-Driven Design (DDD)
 - **Database**: MongoDB
@@ -16,8 +16,8 @@ A comprehensive garden management application built with modern .NET technologie
 
 ### Prerequisites
 
-- .NET 9.0 SDK
-- Visual Studio 2022 or VS Code
+- .NET 11.0 SDK
+- Visual Studio with .NET 11 support or VS Code
 - Docker Desktop (for containerized services)
 - MongoDB (local or cloud instance)
 

@@ -253,7 +253,7 @@ namespace ImageCatalog.IntegrationTest
         {
             var images = new List<BlobItem>();
 
-            await foreach (var blob in container.GetBlobsAsync(BlobTraits.Metadata))
+            await foreach (var blob in container.GetBlobsAsync(new GetBlobsOptions { Traits = BlobTraits.Metadata }))
             {
                 if (blob.Properties.CreatedOn.HasValue)
                 {
