@@ -3,7 +3,7 @@
 <div class="px-2" style="flex: 1 1 14rem; min-width: 0;">
     <label for="@_id">Seed Source</label>
     <div class="input-group flex-nowrap">
-        <select class="form-select" id="@_id" @ref="_select" value="@(SelectedId ?? "")" @onchange="Select">
+        <select @key="_vendors" class="form-select" id="@_id" @ref="_select" value="@(SelectedId ?? "")" @onchange="Select">
             @if (string.IsNullOrEmpty(SelectedId) && !string.IsNullOrEmpty(SnapshotName))
             {
                 <option value="" disabled>@SnapshotName (Unavailable)</option>
