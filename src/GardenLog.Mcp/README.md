@@ -122,6 +122,15 @@ This ensures user-level data isolation throughout the chain.
   - Parameters: `gardenId`, `gardenBedId`, `startDate`, `endDate`, `limit`
   - Returns: Historical bed usage with plant names and dates.
 
+12. **preview_plan_plant** - Resolve one planting without writes.
+  - Required: `harvestCycleId`, `plantName`, `plantingMethod`, `harvestSeason`. Optional: `varietyName`, `seedSource`, `desiredNumberOfPlants`, `notes`, `varietyTitle`, `growInstructionId`, `refresh`.
+  - Returns `Ready`, `VarietyMissing`, `AlreadyPlanned` or `Error`. Resolve missing titles and other questions before approval.
+
+13. **add_plan_plant** - Save one approved `planting` from preview. Optionally create the approved `newVariety` first (requires `admin:grow-instructions`).
+  - Returns `Saved` or `Error` and any confirmed IDs. A variety can be created even when planting fails. Do not retry automatically.
+
+See the [GardenLog MCP skill](../../.github/skills/gardenlog-mcp/SKILL.md) for the one-plan, one-approval workflow. Approval is handled by the chat client, not stored on the server.
+
 
 ## Authentication Pattern
 

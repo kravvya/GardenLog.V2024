@@ -1,3 +1,4 @@
+using PlantHarvest.Contract.Commands;
 using PlantHarvest.Contract.Query;
 using PlantHarvest.Contract.ViewModels;
 
@@ -9,7 +10,8 @@ public interface IPlantHarvestApiClient
     Task<IReadOnlyCollection<WorkLogViewModel>> GetWorkLogs(string entityType, string entityId);
     Task<IReadOnlyCollection<PlantHarvestCycleViewModel>> SearchPlantHarvestCycles(PlantHarvestCycleSearch search);
     Task<IReadOnlyCollection<PlantHarvestCycleSummaryViewModel>> SearchPlantHarvestCycleSummaries(PlantHarvestCycleSummarySearch search);
-    Task<IReadOnlyCollection<PlantHarvestCycleViewModel>> GetPlantHarvestCycles(string harvestCycleId);
+    Task<IReadOnlyCollection<PlantHarvestCycleViewModel>> GetPlantHarvestCycles(string harvestCycleId, bool requireSuccess = false);
+    Task<ApiObjectResponse<string>> CreatePlantHarvestCycle(CreatePlantHarvestCycleCommand command);
     Task<IReadOnlyCollection<HarvestCycleViewModel>> GetHarvestCycles();
     Task<IReadOnlyCollection<GardenBedPlantHarvestCycleViewModel>> GetGardenBedUsageHistory(string gardenId, string gardenBedId);
 }
@@ -188,7 +190,11 @@ public class PlantHarvestApiClient : IPlantHarvestApiClient
         return response.Response;
     }
 
-    public async Task<IReadOnlyCollection<PlantHarvestCycleViewModel>> GetPlantHarvestCycles(string harvestCycleId)
+    public Task<ApiObjectResponse<string>> CreatePlantHarvestCycle(CreatePlantHarvestCycleCommand command) =>
+        _httpClient.ApiPostAsync(HarvestRoutes.CreatePlantHarvestCycle.Replace("{harvestId}",
+            Uri.EscapeDataString(command.HarvestCycleId)), command);
+
+    public async Task<IReadOnlyCollection<PlantHarvestCycleViewModel>> GetPlantHarvestCycles(string harvestCycleId, bool requireSuccess = false)
     {
         var route = HarvestRoutes.GetPlantHarvestCycles
             .Replace("{harvestId}", Uri.EscapeDataString(harvestCycleId));
@@ -197,6 +203,8 @@ public class PlantHarvestApiClient : IPlantHarvestApiClient
         if (!response.IsSuccess || response.Response == null)
         {
             _logger.LogError("Unable to get PlantHarvestCycles for harvestCycleId={HarvestCycleId}", harvestCycleId);
+            if (requireSuccess)
+                throw new HttpRequestException($"Planting lookup failed ({response.StatusCode}).", null, response.StatusCode);
             return Array.Empty<PlantHarvestCycleViewModel>();
         }
 

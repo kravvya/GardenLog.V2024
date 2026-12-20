@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Memory;
+using PlantCatalog.Contract.Commands;
 using PlantCatalog.Contract.ViewModels;
 
 namespace GardenLog.Mcp.Infrastructure.ApiClients;
@@ -11,9 +12,13 @@ public record PlantCatalogPlantDetails
 
 public interface IPlantCatalogApiClient
 {
-    Task<PlantCatalogPlantDetails?> GetPlantDetails(string plantId);
+    Task<PlantCatalogPlantDetails?> GetPlantDetails(string plantId, bool refresh = false);
     Task<string?> GetPlantIdByName(string plantName);
     Task<IReadOnlyCollection<PlantNameOnlyViewModel>> GetAllPlantNames();
+    Task<IReadOnlyCollection<PlantNameOnlyViewModel>> GetPlantNamesForPreview(bool refresh);
+    Task<IReadOnlyCollection<PlantVarietyViewModel>> GetPlantVarieties(string plantId, bool refresh);
+    Task<IReadOnlyCollection<SeedVendorViewModel>> GetSeedVendors(string userId, bool refresh);
+    Task<ApiObjectResponse<string>> CreatePlantVariety(CreatePlantVarietyCommand command);
 }
 
 public class PlantCatalogApiClient : IPlantCatalogApiClient
@@ -42,11 +47,11 @@ public class PlantCatalogApiClient : IPlantCatalogApiClient
         _httpClient.BaseAddress = new Uri(plantUrl);
     }
 
-    public async Task<PlantCatalogPlantDetails?> GetPlantDetails(string plantId)
+    public async Task<PlantCatalogPlantDetails?> GetPlantDetails(string plantId, bool refresh = false)
     {
         string key = string.Format(PLANT_DETAILS_CACHE_KEY, plantId);
 
-        if (!_cache.TryGetValue(key, out PlantCatalogPlantDetails? details))
+        if (refresh || !_cache.TryGetValue(key, out PlantCatalogPlantDetails? details))
         {
             string plantRoute = Routes.GetPlantById.Replace("{id}", plantId);
             string growInstructionsRoute = Routes.GetPlantGrowInstructions.Replace("{plantId}", plantId);
@@ -84,6 +89,44 @@ public class PlantCatalogApiClient : IPlantCatalogApiClient
         }
 
         return details;
+    }
+
+    public Task<IReadOnlyCollection<PlantNameOnlyViewModel>> GetPlantNamesForPreview(bool refresh) =>
+        GetCatalogList<PlantNameOnlyViewModel>(Routes.GetAllPlantNames, Routes.GetAllPlantNames, refresh);
+
+    public Task<IReadOnlyCollection<PlantVarietyViewModel>> GetPlantVarieties(string plantId, bool refresh)
+    {
+        var route = Routes.GetPlantVarieties.Replace("{plantId}", Uri.EscapeDataString(plantId));
+        return GetCatalogList<PlantVarietyViewModel>(route, route, refresh);
+    }
+
+    public Task<IReadOnlyCollection<SeedVendorViewModel>> GetSeedVendors(string userId, bool refresh) =>
+        GetCatalogList<SeedVendorViewModel>(Routes.SeedVendors, (Routes.SeedVendors, userId), refresh);
+
+    private async Task<IReadOnlyCollection<T>> GetCatalogList<T>(string route, object key, bool refresh)
+    {
+        if (!refresh && _cache.TryGetValue(key, out List<T>? cached) && cached != null)
+            return cached;
+
+        var result = await _httpClient.ApiGetAsync<List<T>>(route);
+        if (!result.IsSuccess || result.Response == null)
+            throw new HttpRequestException($"Catalog lookup failed: {route} ({result.StatusCode}).", null, result.StatusCode);
+
+        return _cache.Set(key, result.Response, TimeSpan.FromMinutes(CACHE_DURATION));
+    }
+
+    public async Task<ApiObjectResponse<string>> CreatePlantVariety(CreatePlantVarietyCommand command)
+    {
+        var plantId = Uri.EscapeDataString(command.PlantId);
+        try
+        {
+            return await _httpClient.ApiPostAsync(Routes.CreatePlantVariety.Replace("{plantId}", plantId), command);
+        }
+        finally
+        {
+            _cache.Remove(Routes.GetPlantVarieties.Replace("{plantId}", plantId));
+            _cache.Remove(string.Format(PLANT_DETAILS_CACHE_KEY, command.PlantId));
+        }
     }
 
     public async Task<string?> GetPlantIdByName(string plantName)
