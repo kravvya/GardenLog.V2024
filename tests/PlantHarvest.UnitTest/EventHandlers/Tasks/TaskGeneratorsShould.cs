@@ -793,7 +793,7 @@ public class TaskGeneratorsShould
 
         schedulers.Where(s => s.CanSchedule(growInstruction)).ToList().ForEach(s =>
         {
-            var schedule = s.Schedule(plantHarvest, growInstruction, garden, null, null);
+            var schedule = s.Schedule(plantHarvest, growInstruction, garden, null, null, harvest.StartDate.Year);
             if (schedule != null)
             {
                 plantSchedules.Add(schedule);

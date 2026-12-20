@@ -4,10 +4,9 @@ namespace PlantHarvest.Api.Schedules;
 
 public abstract class SchedulerBase
 {
-    public DateTime? GetStartDateBasedOnWeatherCondition(Plant.WeatherConditionEnum weatherCondition, int weeksAhead, GardenViewModel garden)
+    public DateTime? GetStartDateBasedOnWeatherCondition(Plant.WeatherConditionEnum weatherCondition, int weeksAhead, GardenViewModel garden, int year)
     {
         DateTime? startDate = null;
-        int year = DateTime.Now.Year;
 
         switch (weatherCondition)
         {

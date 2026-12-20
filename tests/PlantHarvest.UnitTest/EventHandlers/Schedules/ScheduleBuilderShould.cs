@@ -51,14 +51,19 @@ public class ScheduleBuilderShould
 
         var harvest = HarvestHelper.GetHarvestCycle();
         var plantHarvestId = harvest.AddPlantHarvestCycle(HarvestHelper.GetCommandToCreatePlantHarvestCycle(Contract.Enum.PlantingMethodEnum.SeedIndoors));
+        int harvestYear = DateTime.Now.Year + 1;
 
-        var schedues = await builder.GeneratePlantCalendarBasedOnGrowInstruction(harvest.Plants.First(p => p.Id == plantHarvestId), PlantsHelper.PLANT_ID, PlantsHelper.GROW_INSTRUCTION_ID, PlantsHelper.PLANT_VARIETY_ID,UserManagementHelper.GARDEN_ID);
+        var schedues = await builder.GeneratePlantCalendarBasedOnGrowInstruction(harvest.Plants.First(p => p.Id == plantHarvestId), PlantsHelper.PLANT_ID, PlantsHelper.GROW_INSTRUCTION_ID, PlantsHelper.PLANT_VARIETY_ID, UserManagementHelper.GARDEN_ID, harvestYear);
 
         Assert.NotNull(schedues);
         Assert.NotEmpty(schedues);
-        Assert.Contains(schedues, schedule => schedule.TaskType == WorkLogReasonEnum.SowIndoors);
+        var indoorSow = Assert.Single(schedues, schedule => schedule.TaskType == WorkLogReasonEnum.SowIndoors);
+        var expectedStart = new DateTime(harvestYear, 5, 15).AddDays(-105);
+        Assert.Equal(expectedStart, indoorSow.StartDate);
+        Assert.Equal(expectedStart.AddDays(7), indoorSow.EndDate);
         Assert.Contains(schedues, schedule => schedule.TaskType == WorkLogReasonEnum.TransplantOutside);
         Assert.Contains(schedues, schedule => schedule.TaskType == WorkLogReasonEnum.Harvest);
+        Assert.All(schedues, schedule => Assert.Equal(harvestYear, schedule.StartDate.Year));
         Assert.Contains(schedues, schedule => schedule.Notes.Equals("Desired number of plants: 30. Seeds from Good Seeds. Fertilize with Half Strength Balanced. Start Seeding Instrunctions"));
     }
 }

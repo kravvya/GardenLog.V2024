@@ -192,7 +192,7 @@ public class HarvestCommandHandler : IHarvestCommandHandler
 
             try
             {
-                var generatedSchedules = await _scheduleBuilder.GeneratePlantCalendarBasedOnGrowInstruction(harvest.Plants.First(p => p.Id == plantHarvestId), command.PlantId, command.PlantGrowthInstructionId, command.PlantVarietyId, harvest.GardenId);
+                var generatedSchedules = await _scheduleBuilder.GeneratePlantCalendarBasedOnGrowInstruction(harvest.Plants.First(p => p.Id == plantHarvestId), command.PlantId, command.PlantGrowthInstructionId, command.PlantVarietyId, harvest.GardenId, harvest.StartDate.Year);
 
                 ApplyPlantSchedules(generatedSchedules, harvest, plantHarvestId);
             }
@@ -241,7 +241,7 @@ public class HarvestCommandHandler : IHarvestCommandHandler
 
         try
         {
-            var generatedSchedules = await _scheduleBuilder.GeneratePlantCalendarBasedOnGrowInstruction(harvest.Plants.First(p => p.Id == command.PlantHarvestCycleId), command.PlantId, command.PlantGrowthInstructionId, command.PlantVarietyId, harvest.GardenId);
+            var generatedSchedules = await _scheduleBuilder.GeneratePlantCalendarBasedOnGrowInstruction(harvest.Plants.First(p => p.Id == command.PlantHarvestCycleId), command.PlantId, command.PlantGrowthInstructionId, command.PlantVarietyId, harvest.GardenId, harvest.StartDate.Year);
 
             ApplyPlantSchedules(generatedSchedules, harvest, command.PlantHarvestCycleId);
 

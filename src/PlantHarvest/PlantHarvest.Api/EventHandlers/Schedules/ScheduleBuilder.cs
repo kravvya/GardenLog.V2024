@@ -6,7 +6,7 @@ namespace PlantHarvest.Api.Schedules;
 
 public interface IScheduleBuilder
 {
-    Task<ReadOnlyCollection<CreatePlantScheduleCommand>?> GeneratePlantCalendarBasedOnGrowInstruction(PlantHarvestCycle plantHarvest, string plantId, string? growInstructionId, string? plantVarietyId, string gardenId);
+    Task<ReadOnlyCollection<CreatePlantScheduleCommand>?> GeneratePlantCalendarBasedOnGrowInstruction(PlantHarvestCycle plantHarvest, string plantId, string? growInstructionId, string? plantVarietyId, string gardenId, int harvestYear);
 }
 
 public class ScheduleBuilder : IScheduleBuilder
@@ -24,7 +24,7 @@ public class ScheduleBuilder : IScheduleBuilder
         LoadSchedulers();
     }
 
-    public async Task<ReadOnlyCollection<CreatePlantScheduleCommand>?> GeneratePlantCalendarBasedOnGrowInstruction(PlantHarvestCycle plantHarvest, string plantId, string? growInstructionId, string? plantVarietyId, string gardenId)
+    public async Task<ReadOnlyCollection<CreatePlantScheduleCommand>?> GeneratePlantCalendarBasedOnGrowInstruction(PlantHarvestCycle plantHarvest, string plantId, string? growInstructionId, string? plantVarietyId, string gardenId, int harvestYear)
     {
         if (growInstructionId == null) return null;
 
@@ -71,7 +71,7 @@ public class ScheduleBuilder : IScheduleBuilder
             {
                 try
                 {
-                    var schedule = s.Schedule(plantHarvest, growInstruction, garden, daysToMaturityMin, daysToMaturityMax);
+                    var schedule = s.Schedule(plantHarvest, growInstruction, garden, daysToMaturityMin, daysToMaturityMax, harvestYear);
                     if (schedule != null)
                     {
                         plantSchedules.Add(schedule);

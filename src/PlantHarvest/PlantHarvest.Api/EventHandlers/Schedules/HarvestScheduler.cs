@@ -11,7 +11,7 @@ public class HarvestScheduler : SchedulerBase, IScheduler
         return true;
     }
 
-    public CreatePlantScheduleCommand? Schedule(PlantHarvestCycle harvestCycle, PlantGrowInstructionViewModel growInstruction, GardenViewModel garden, int? daysToMaturityMin, int? daysToMaturityMax)
+    public CreatePlantScheduleCommand? Schedule(PlantHarvestCycle harvestCycle, PlantGrowInstructionViewModel growInstruction, GardenViewModel garden, int? daysToMaturityMin, int? daysToMaturityMax, int harvestYear)
     {
         DateTime originDate;
 
@@ -23,7 +23,7 @@ public class HarvestScheduler : SchedulerBase, IScheduler
 
                 int weeksAhead = growInstruction.TransplantWeeksAheadOfWeatherCondition.HasValue ? growInstruction.TransplantWeeksAheadOfWeatherCondition.Value : 0;
 
-                DateTime? transplantDate = GetStartDateBasedOnWeatherCondition(growInstruction.TransplantAheadOfWeatherCondition, weeksAhead, garden);
+                DateTime? transplantDate = GetStartDateBasedOnWeatherCondition(growInstruction.TransplantAheadOfWeatherCondition, weeksAhead, garden, harvestYear);
 
                 if (transplantDate.HasValue) { originDate = transplantDate.Value; } else return null;
 
@@ -33,7 +33,7 @@ public class HarvestScheduler : SchedulerBase, IScheduler
 
                 weeksAhead = growInstruction.StartSeedWeeksAheadOfWeatherCondition.HasValue ? growInstruction.StartSeedWeeksAheadOfWeatherCondition.Value : 0;
 
-                DateTime? seedDate = GetStartDateBasedOnWeatherCondition(growInstruction.StartSeedAheadOfWeatherCondition, weeksAhead, garden);
+                DateTime? seedDate = GetStartDateBasedOnWeatherCondition(growInstruction.StartSeedAheadOfWeatherCondition, weeksAhead, garden, harvestYear);
 
                 if (seedDate.HasValue) { originDate = seedDate.Value; } else return null;
 
